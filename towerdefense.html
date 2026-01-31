@@ -1,0 +1,2057 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🏰 Epic Tower Defense</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&display=swap');
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Orbitron', sans-serif;
+            background: linear-gradient(135deg, #0a0a1a 0%, #1a1a3a 50%, #0a0a2a 100%);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+        
+        .game-title {
+            background: linear-gradient(90deg, #ff6b6b, #feca57, #48dbfb, #ff9ff3, #ff6b6b);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-size: 400% 400%;
+            animation: gradientShift 3s ease infinite;
+        }
+        
+        @keyframes gradientShift {
+            0%, 100% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+        }
+        
+        @keyframes float {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-20px); }
+        }
+        
+        @keyframes pulse {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(255,255,255,0.4); }
+            50% { box-shadow: 0 0 30px 15px rgba(255,255,255,0.1); }
+        }
+        
+        @keyframes shine {
+            0% { left: -100%; }
+            100% { left: 100%; }
+        }
+        
+        @keyframes sparkle {
+            0%, 100% { opacity: 0; transform: scale(0); }
+            50% { opacity: 1; transform: scale(1); }
+        }
+        
+        .float-animation {
+            animation: float 3s ease-in-out infinite;
+        }
+        
+        .menu-btn {
+            position: relative;
+            overflow: hidden;
+            transition: all 0.3s ease;
+        }
+        
+        .menu-btn::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.3), transparent);
+            animation: shine 2s infinite;
+        }
+        
+        .menu-btn:hover {
+            transform: translateY(-5px) scale(1.05);
+            box-shadow: 0 20px 40px rgba(0,0,0,0.5);
+        }
+        
+        .card-3d {
+            transition: all 0.3s ease;
+            transform-style: preserve-3d;
+        }
+        
+        .card-3d:hover {
+            transform: translateY(-10px) rotateX(5deg);
+        }
+        
+        .glass {
+            backdrop-filter: blur(15px);
+            background: rgba(255,255,255,0.05);
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+        
+        .glow-text {
+            text-shadow: 0 0 10px currentColor, 0 0 20px currentColor, 0 0 30px currentColor;
+        }
+        
+        .tower-card {
+            transition: all 0.3s ease;
+        }
+        
+        .tower-card:hover {
+            transform: scale(1.05);
+            box-shadow: 0 0 30px rgba(255,255,255,0.2);
+        }
+        
+        .tower-card.owned {
+            border-color: #22c55e !important;
+        }
+        
+        .tower-card.locked {
+            filter: grayscale(0.8);
+            opacity: 0.7;
+        }
+        
+        .difficulty-btn.selected {
+            animation: pulse 2s infinite;
+        }
+        
+        .stars {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            overflow: hidden;
+            z-index: 0;
+        }
+        
+        .star {
+            position: absolute;
+            width: 3px;
+            height: 3px;
+            background: white;
+            border-radius: 50%;
+            animation: sparkle 2s infinite;
+        }
+        
+        .screen {
+            display: none;
+        }
+        
+        .screen.active {
+            display: flex;
+        }
+        
+        #gameCanvas {
+            border-radius: 16px;
+            box-shadow: 0 0 50px rgba(100, 200, 255, 0.3), inset 0 0 100px rgba(0,0,0,0.5);
+        }
+        
+        .tower-btn {
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .tower-btn:hover:not(:disabled) {
+            transform: translateY(-3px) scale(1.05);
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+        }
+        
+        .tower-btn.selected {
+            animation: pulse 1s infinite;
+        }
+        
+        .tower-btn:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+        }
+        
+        .stat-card {
+            backdrop-filter: blur(10px);
+            background: rgba(255,255,255,0.05);
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+        
+        .notification {
+            animation: slideIn 0.5s ease, fadeOut 0.5s ease 2.5s forwards;
+        }
+        
+        @keyframes slideIn {
+            from { transform: translateX(100%); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+        
+        @keyframes fadeOut {
+            to { opacity: 0; transform: translateY(-20px); }
+        }
+
+        .tab-btn.active {
+            background: linear-gradient(135deg, #6366f1, #8b5cf6);
+            color: white;
+        }
+
+        .rarity-common { border-color: #9ca3af; }
+        .rarity-rare { border-color: #3b82f6; }
+        .rarity-epic { border-color: #a855f7; }
+        .rarity-legendary { border-color: #f59e0b; }
+        
+        .rarity-common .rarity-badge { background: #9ca3af; }
+        .rarity-rare .rarity-badge { background: linear-gradient(135deg, #3b82f6, #1d4ed8); }
+        .rarity-epic .rarity-badge { background: linear-gradient(135deg, #a855f7, #7c3aed); }
+        .rarity-legendary .rarity-badge { background: linear-gradient(135deg, #f59e0b, #dc2626); }
+        .rarity-mythic { border-color: #ec4899; box-shadow: 0 0 20px rgba(236, 72, 153, 0.5); }
+        .rarity-mythic .rarity-badge { background: linear-gradient(135deg, #ec4899, #8b5cf6, #06b6d4); background-size: 200% 200%; animation: gradientShift 2s ease infinite; }
+        .rarity-hardcore { border-color: #dc2626; box-shadow: 0 0 30px rgba(220, 38, 38, 0.7), 0 0 60px rgba(139, 0, 0, 0.4); animation: pulse 2s infinite; }
+        .rarity-hardcore .rarity-badge { background: linear-gradient(135deg, #7f1d1d, #dc2626, #f97316); background-size: 200% 200%; animation: gradientShift 1s ease infinite; }
+    </style>
+</head>
+<body>
+    <!-- Stars Background -->
+    <div class="stars" id="stars"></div>
+
+    <!-- Notification Container -->
+    <div id="notifications" class="fixed top-4 right-4 z-50 flex flex-col gap-2"></div>
+
+    <!-- ==================== MENU SCREEN ==================== -->
+    <div id="menuScreen" class="screen active flex-col items-center justify-center min-h-screen p-4">
+        <div class="text-center mb-8">
+            <div class="text-8xl mb-4 float-animation">🏰</div>
+            <h1 class="text-5xl md:text-7xl font-black game-title mb-4">EPIC TOWER DEFENSE</h1>
+            <p class="text-gray-400 text-lg">Bảo vệ vương quốc khỏi quái vật xâm lược!</p>
+        </div>
+        
+        <!-- Player Stats -->
+        <div class="glass rounded-2xl p-6 mb-8 flex gap-8 items-center">
+            <div class="text-center">
+                <div class="text-4xl mb-1">💎</div>
+                <div class="text-2xl font-bold text-cyan-400 glow-text" id="menuGems">100</div>
+                <div class="text-xs text-gray-400">GEM</div>
+            </div>
+            <div class="text-center">
+                <div class="text-4xl mb-1">🏆</div>
+                <div class="text-2xl font-bold text-yellow-400 glow-text" id="menuHighscore">0</div>
+                <div class="text-xs text-gray-400">KỶ LỤC</div>
+            </div>
+            <div class="text-center">
+                <div class="text-4xl mb-1">⚔️</div>
+                <div class="text-2xl font-bold text-purple-400 glow-text" id="menuTowers">2</div>
+                <div class="text-xs text-gray-400">THÁP</div>
+            </div>
+            <div class="text-center">
+                <div class="text-4xl mb-1">🔥</div>
+                <div class="text-2xl font-bold text-red-500 glow-text" id="menuCores">0</div>
+                <div class="text-xs text-gray-400">CORE</div>
+            </div>
+        </div>
+        
+        <!-- Menu Buttons -->
+        <div class="flex flex-col gap-4 w-full max-w-md">
+            <button onclick="showScreen('playScreen')" class="menu-btn bg-gradient-to-r from-green-500 to-emerald-600 text-white font-bold py-5 px-8 rounded-2xl text-xl shadow-lg shadow-green-500/30">
+                🎮 CHƠI GAME
+            </button>
+            <button onclick="showScreen('shopScreen')" class="menu-btn bg-gradient-to-r from-yellow-500 to-orange-500 text-white font-bold py-5 px-8 rounded-2xl text-xl shadow-lg shadow-yellow-500/30">
+                🛒 CỬA HÀNG
+            </button>
+            <button onclick="showScreen('inventoryScreen')" class="menu-btn bg-gradient-to-r from-purple-500 to-pink-500 text-white font-bold py-5 px-8 rounded-2xl text-xl shadow-lg shadow-purple-500/30">
+                📦 KHO ĐỒ
+            </button>
+            <button onclick="showScreen('statsScreen')" class="menu-btn bg-gradient-to-r from-blue-500 to-cyan-500 text-white font-bold py-5 px-8 rounded-2xl text-xl shadow-lg shadow-blue-500/30">
+                📊 THỐNG KÊ
+            </button>
+        </div>
+        
+        <div class="mt-8 text-gray-500 text-sm">
+            Phiên bản 2.0 - Được tạo với ❤️
+        </div>
+    </div>
+
+    <!-- ==================== PLAY SCREEN (Difficulty Selection) ==================== -->
+    <div id="playScreen" class="screen flex-col items-center justify-center min-h-screen p-4">
+        <button onclick="showScreen('menuScreen')" class="absolute top-4 left-4 glass px-4 py-2 rounded-xl text-white hover:bg-white/10 transition">
+            ← Quay lại
+        </button>
+        
+        <h2 class="text-4xl font-bold text-white mb-2">🎯 CHỌN ĐỘ KHÓ</h2>
+        <p class="text-gray-400 mb-8">Độ khó cao hơn = Nhiều wave hơn = Phần thưởng lớn hơn!</p>
+        
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 max-w-4xl">
+            <!-- Easy -->
+            <div onclick="selectDifficulty('easy')" id="diff-easy" class="difficulty-btn card-3d glass rounded-2xl p-6 cursor-pointer border-2 border-green-500/50 hover:border-green-400">
+                <div class="text-center">
+                    <div class="text-6xl mb-4">🌱</div>
+                    <h3 class="text-2xl font-bold text-green-400 mb-2">DỄ</h3>
+                    <div class="text-gray-400 space-y-1 text-sm">
+                        <p>🌊 10 Wave</p>
+                        <p>❤️ 30 Mạng</p>
+                        <p>💰 600 Vàng khởi đầu</p>
+                        <p>👹 Quái yếu</p>
+                    </div>
+                    <div class="mt-4 text-yellow-400">
+                        <span class="text-xl">💎 +5</span>
+                        <p class="text-xs text-gray-500">Thưởng thắng</p>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Medium -->
+            <div onclick="selectDifficulty('medium')" id="diff-medium" class="difficulty-btn card-3d glass rounded-2xl p-6 cursor-pointer border-2 border-yellow-500/50 hover:border-yellow-400">
+                <div class="text-center">
+                    <div class="text-6xl mb-4">⚔️</div>
+                    <h3 class="text-2xl font-bold text-yellow-400 mb-2">TRUNG BÌNH</h3>
+                    <div class="text-gray-400 space-y-1 text-sm">
+                        <p>🌊 15 Wave</p>
+                        <p>❤️ 25 Mạng</p>
+                        <p>💰 600 Vàng khởi đầu</p>
+                        <p>👹 Quái thường</p>
+                    </div>
+                    <div class="mt-4 text-yellow-400">
+                        <span class="text-xl">💎 +10</span>
+                        <p class="text-xs text-gray-500">Thưởng thắng</p>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Hard -->
+            <div onclick="selectDifficulty('hard')" id="diff-hard" class="difficulty-btn card-3d glass rounded-2xl p-6 cursor-pointer border-2 border-red-500/50 hover:border-red-400">
+                <div class="text-center">
+                    <div class="text-6xl mb-4">💀</div>
+                    <h3 class="text-2xl font-bold text-red-400 mb-2">KHÓ</h3>
+                    <div class="text-gray-400 space-y-1 text-sm">
+                        <p>🌊 25 Wave</p>
+                        <p>❤️ 20 Mạng</p>
+                        <p>💰 600 Vàng khởi đầu</p>
+                        <p>👹 Quái khá mạnh</p>
+                    </div>
+                    <div class="mt-4 text-yellow-400">
+                        <span class="text-xl">💎 +20</span>
+                        <p class="text-xs text-gray-500">Thưởng thắng</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Nightmare -->
+            <div onclick="selectDifficulty('nightmare')" id="diff-nightmare" class="difficulty-btn card-3d glass rounded-2xl p-6 cursor-pointer border-2 border-purple-500/50 hover:border-purple-400">
+                <div class="text-center">
+                    <div class="text-6xl mb-4">👿</div>
+                    <h3 class="text-2xl font-bold text-purple-400 mb-2">ÁC MỘNG</h3>
+                    <div class="text-gray-400 space-y-1 text-sm">
+                        <p>🌊 40 Wave</p>
+                        <p>❤️ 15 Mạng</p>
+                        <p>💰 600 Vàng khởi đầu</p>
+                        <p>👹 Quái mạnh</p>
+                    </div>
+                    <div class="mt-4 text-yellow-400">
+                        <span class="text-xl">💎 +35</span>
+                        <p class="text-xs text-gray-500">Thưởng thắng</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Hardcore -->
+            <div onclick="selectDifficulty('hardcore')" id="diff-hardcore" class="difficulty-btn card-3d glass rounded-2xl p-6 cursor-pointer border-2 border-rose-500/50 hover:border-rose-400">
+                <div class="text-center">
+                    <div class="text-6xl mb-4">☠️</div>
+                    <h3 class="text-2xl font-bold text-rose-400 mb-2">HARDCORE</h3>
+                    <div class="text-gray-400 space-y-1 text-sm">
+                        <p>🌊 60 Wave</p>
+                        <p>❤️ 10 Mạng</p>
+                        <p>💰 100 Vàng khởi đầu</p>
+                        <p>👹 Quái siêu mạnh</p>
+                    </div>
+                    <div class="mt-4">
+                        <span class="text-xl text-yellow-400">💎 +60</span>
+                        <span class="text-xl text-red-400 ml-2">🔥 +Core</span>
+                        <p class="text-xs text-gray-500">Thưởng thắng</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Endless -->
+            <div onclick="selectDifficulty('endless')" id="diff-endless" class="difficulty-btn card-3d glass rounded-2xl p-6 cursor-pointer border-2 border-cyan-500/50 hover:border-cyan-400">
+                <div class="text-center">
+                    <div class="text-6xl mb-4">♾️</div>
+                    <h3 class="text-2xl font-bold text-cyan-400 mb-2">VÔ TẬN</h3>
+                    <div class="text-gray-400 space-y-1 text-sm">
+                        <p>🌊 ∞ Wave</p>
+                        <p>❤️ 20 Mạng</p>
+                        <p>💰 600 Vàng khởi đầu</p>
+                        <p>👹 Tăng dần mãi</p>
+                    </div>
+                    <div class="mt-4 text-yellow-400">
+                        <span class="text-xl">💎 +2/wave</span>
+                        <p class="text-xs text-gray-500">Phần thưởng</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <button onclick="startGame()" id="startGameBtn" class="mt-8 menu-btn bg-gradient-to-r from-green-500 to-emerald-600 text-white font-bold py-4 px-12 rounded-2xl text-xl shadow-lg shadow-green-500/30 disabled:opacity-50" disabled>
+            🚀 BẮT ĐẦU CHƠI
+        </button>
+    </div>
+
+    <!-- ==================== SHOP SCREEN ==================== -->
+    <div id="shopScreen" class="screen flex-col items-center min-h-screen p-4">
+        <button onclick="showScreen('menuScreen')" class="absolute top-4 left-4 glass px-4 py-2 rounded-xl text-white hover:bg-white/10 transition">
+            ← Quay lại
+        </button>
+        
+        <div class="absolute top-4 right-4 glass px-6 py-3 rounded-xl flex items-center gap-4">
+            <div class="flex items-center gap-2">
+                <span class="text-2xl">💎</span>
+                <span class="text-xl font-bold text-cyan-400" id="shopGems">100</span>
+            </div>
+            <div class="flex items-center gap-2">
+                <span class="text-2xl">🔥</span>
+                <span class="text-xl font-bold text-red-500" id="shopCores">0</span>
+            </div>
+        </div>
+        
+        <h2 class="text-4xl font-bold text-white mt-12 mb-2">🛒 CỬA HÀNG</h2>
+        <p class="text-gray-400 mb-8">Mua tháp mới để mạnh hơn!</p>
+        
+        <div id="shopItems" class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6 max-w-5xl">
+            <!-- Shop items will be generated by JS -->
+        </div>
+    </div>
+
+    <!-- ==================== INVENTORY SCREEN ==================== -->
+    <div id="inventoryScreen" class="screen flex-col items-center min-h-screen p-4">
+        <button onclick="showScreen('menuScreen')" class="absolute top-4 left-4 glass px-4 py-2 rounded-xl text-white hover:bg-white/10 transition">
+            ← Quay lại
+        </button>
+        
+        <h2 class="text-4xl font-bold text-white mt-12 mb-2">📦 KHO ĐỒ & TRANG BỊ</h2>
+        <p class="text-gray-400 mb-4">Chọn tối đa <span class="text-yellow-400 font-bold">5 tháp</span> để mang vào trận</p>
+        
+        <!-- Equipped Towers Display -->
+        <div class="glass rounded-2xl p-4 mb-6 w-full max-w-3xl">
+            <h3 class="text-white font-bold mb-3 text-center">🎒 THÁP ĐANG TRANG BỊ (<span id="equippedCount">0</span>/5)</h3>
+            <div id="equippedSlots" class="flex justify-center gap-3 flex-wrap">
+                <!-- 5 slots will be generated by JS -->
+            </div>
+        </div>
+        
+        <h3 class="text-white font-bold mb-4">📦 TẤT CẢ THÁP SỞ HỮU</h3>
+        <div id="inventoryItems" class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6 max-w-5xl">
+            <!-- Inventory items will be generated by JS -->
+        </div>
+    </div>
+
+    <!-- ==================== STATS SCREEN ==================== -->
+    <div id="statsScreen" class="screen flex-col items-center min-h-screen p-4">
+        <button onclick="showScreen('menuScreen')" class="absolute top-4 left-4 glass px-4 py-2 rounded-xl text-white hover:bg-white/10 transition">
+            ← Quay lại
+        </button>
+        
+        <h2 class="text-4xl font-bold text-white mt-12 mb-8">📊 THỐNG KÊ</h2>
+        
+        <div class="grid grid-cols-2 md:grid-cols-3 gap-6 max-w-3xl">
+            <div class="glass rounded-2xl p-6 text-center">
+                <div class="text-4xl mb-2">🎮</div>
+                <div class="text-3xl font-bold text-white" id="statGames">0</div>
+                <div class="text-gray-400 text-sm">Trận đã chơi</div>
+            </div>
+            <div class="glass rounded-2xl p-6 text-center">
+                <div class="text-4xl mb-2">🏆</div>
+                <div class="text-3xl font-bold text-yellow-400" id="statWins">0</div>
+                <div class="text-gray-400 text-sm">Chiến thắng</div>
+            </div>
+            <div class="glass rounded-2xl p-6 text-center">
+                <div class="text-4xl mb-2">💀</div>
+                <div class="text-3xl font-bold text-red-400" id="statKills">0</div>
+                <div class="text-gray-400 text-sm">Quái tiêu diệt</div>
+            </div>
+            <div class="glass rounded-2xl p-6 text-center">
+                <div class="text-4xl mb-2">🌊</div>
+                <div class="text-3xl font-bold text-cyan-400" id="statWaves">0</div>
+                <div class="text-gray-400 text-sm">Wave cao nhất</div>
+            </div>
+            <div class="glass rounded-2xl p-6 text-center">
+                <div class="text-4xl mb-2">⭐</div>
+                <div class="text-3xl font-bold text-purple-400" id="statScore">0</div>
+                <div class="text-gray-400 text-sm">Điểm cao nhất</div>
+            </div>
+            <div class="glass rounded-2xl p-6 text-center">
+                <div class="text-4xl mb-2">💎</div>
+                <div class="text-3xl font-bold text-cyan-400" id="statGems">0</div>
+                <div class="text-gray-400 text-sm">Tổng Gem kiếm được</div>
+            </div>
+        </div>
+        
+        <button onclick="resetProgress()" class="mt-8 bg-red-600 hover:bg-red-500 text-white font-bold py-3 px-6 rounded-xl transition">
+            🗑️ Xóa tiến trình
+        </button>
+    </div>
+
+    <!-- ==================== GAME SCREEN ==================== -->
+    <div id="gameScreen" class="screen flex-col items-center justify-center p-4">
+        <!-- Header -->
+        <div class="text-center mb-2">
+            <h1 class="text-3xl font-black game-title">🏰 EPIC TOWER DEFENSE</h1>
+            <p class="text-gray-400 text-xs">Độ khó: <span id="difficultyLabel" class="text-yellow-400">Trung bình</span> | Wave: <span id="currentWaveMax" class="text-cyan-400">1/20</span></p>
+        </div>
+        
+        <!-- Stats Bar -->
+        <div class="flex flex-wrap justify-center gap-3 mb-3">
+            <div class="stat-card px-4 py-2 rounded-xl flex items-center gap-2">
+                <span class="text-2xl">💰</span>
+                <div>
+                    <div class="text-xs text-gray-400">VÀNG</div>
+                    <div id="gold" class="text-lg font-bold text-yellow-400 glow-text">100</div>
+                </div>
+            </div>
+            <div class="stat-card px-4 py-2 rounded-xl flex items-center gap-2">
+                <span class="text-2xl">❤️</span>
+                <div>
+                    <div class="text-xs text-gray-400">MẠNG</div>
+                    <div id="lives" class="text-lg font-bold text-red-400 glow-text">20</div>
+                </div>
+            </div>
+            <div class="stat-card px-4 py-2 rounded-xl flex items-center gap-2">
+                <span class="text-2xl">🌊</span>
+                <div>
+                    <div class="text-xs text-gray-400">WAVE</div>
+                    <div id="wave" class="text-lg font-bold text-cyan-400 glow-text">1</div>
+                </div>
+            </div>
+            <div class="stat-card px-4 py-2 rounded-xl flex items-center gap-2">
+                <span class="text-2xl">💀</span>
+                <div>
+                    <div class="text-xs text-gray-400">TIÊU DIỆT</div>
+                    <div id="kills" class="text-lg font-bold text-purple-400 glow-text">0</div>
+                </div>
+            </div>
+            <div class="stat-card px-4 py-2 rounded-xl flex items-center gap-2">
+                <span class="text-2xl">⭐</span>
+                <div>
+                    <div class="text-xs text-gray-400">ĐIỂM</div>
+                    <div id="score" class="text-lg font-bold text-green-400 glow-text">0</div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Game Area -->
+        <div class="flex flex-col lg:flex-row gap-3 items-start">
+            <!-- Tower Selection -->
+            <div class="flex lg:flex-col gap-2 flex-wrap justify-center">
+                <div class="text-center text-gray-400 text-xs mb-1 hidden lg:block">THÁP CỦA BẠN</div>
+                <div id="gameTowers" class="flex lg:flex-col gap-2 flex-wrap justify-center">
+                    <!-- Towers will be generated by JS -->
+                </div>
+            </div>
+            
+            <!-- Canvas -->
+            <canvas id="gameCanvas" width="800" height="500"></canvas>
+            
+            <!-- Tower Info Panel -->
+            <div id="towerInfo" class="stat-card p-4 rounded-xl w-48 hidden">
+                <h3 class="text-white font-bold mb-2">📍 Tháp đã chọn</h3>
+                <div id="selectedTowerInfo" class="text-sm text-gray-300"></div>
+                <button onclick="sellTower()" class="mt-3 w-full bg-red-600 hover:bg-red-500 text-white py-2 rounded-lg text-sm transition">
+                    💰 Bán tháp
+                </button>
+                <button onclick="upgradeTower()" id="upgradeBtn" class="mt-2 w-full bg-yellow-600 hover:bg-yellow-500 text-white py-2 rounded-lg text-sm transition">
+                    ⬆️ Nâng cấp
+                </button>
+            </div>
+        </div>
+        
+        <!-- Controls -->
+        <div class="flex gap-3 mt-3">
+            <button onclick="startWave()" id="startBtn" class="bg-gradient-to-r from-green-500 to-emerald-600 hover:from-green-400 hover:to-emerald-500 text-white font-bold py-3 px-6 rounded-xl transition transform hover:scale-105 shadow-lg shadow-green-500/30">
+                ▶️ BẮT ĐẦU WAVE
+            </button>
+            <button onclick="toggleSpeed()" id="speedBtn" class="bg-gradient-to-r from-blue-500 to-indigo-600 hover:from-blue-400 hover:to-indigo-500 text-white font-bold py-3 px-4 rounded-xl transition transform hover:scale-105 shadow-lg shadow-blue-500/30">
+                ⏩ x1
+            </button>
+            <button onclick="showScreen('menuScreen')" class="bg-gradient-to-r from-gray-600 to-gray-700 hover:from-gray-500 hover:to-gray-600 text-white font-bold py-3 px-4 rounded-xl transition transform hover:scale-105">
+                🏠 MENU
+            </button>
+        </div>
+    </div>
+
+    <!-- ==================== GAME OVER MODAL ==================== -->
+    <div id="gameOverModal" class="hidden fixed inset-0 bg-black/90 flex items-center justify-center z-50 backdrop-blur-sm">
+        <div class="bg-gradient-to-br from-gray-900 to-gray-800 p-8 rounded-2xl border border-gray-600 text-center max-w-md animate-bounce-in">
+            <h2 id="gameOverTitle" class="text-4xl font-black text-red-500 mb-4">💀 GAME OVER</h2>
+            <p id="gameOverText" class="text-gray-300 mb-4">Lâu đài đã thất thủ!</p>
+            <div class="bg-black/30 rounded-xl p-4 mb-6">
+                <div class="text-gray-400">Điểm số của bạn</div>
+                <div id="finalScore" class="text-5xl font-black text-yellow-400 glow-text">0</div>
+                <div class="text-gray-400 mt-2">Wave đạt được: <span id="finalWave" class="text-cyan-400">1</span></div>
+                <div class="text-gray-400">Quái tiêu diệt: <span id="finalKills" class="text-purple-400">0</span></div>
+                <div class="text-green-400 mt-3 text-xl">+<span id="gemsEarned">0</span> 💎</div>
+                <div id="coresEarnedDiv" class="text-red-400 text-xl hidden">+<span id="coresEarned">0</span> 🔥 Core</div>
+            </div>
+            <div class="flex gap-3 justify-center">
+                <button onclick="restartGame()" class="bg-gradient-to-r from-green-500 to-emerald-600 text-white font-bold py-3 px-6 rounded-xl hover:scale-105 transition">
+                    🔄 CHƠI LẠI
+                </button>
+                <button onclick="backToMenu()" class="bg-gradient-to-r from-gray-600 to-gray-700 text-white font-bold py-3 px-6 rounded-xl hover:scale-105 transition">
+                    🏠 MENU
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ==================== GAME DATA ====================
+        const ALL_TOWERS = {
+            archer: {
+                id: 'archer',
+                name: 'Cung Thủ',
+                cost: 50,
+                damage: 15,
+                range: 120,
+                fireRate: 30,
+                color: '#22c55e',
+                emoji: '🏹',
+                projectileColor: '#a3e635',
+                projectileSpeed: 8,
+                rarity: 'common',
+                price: 0, // Free starter
+                description: 'Tháp cơ bản, bắn nhanh và chính xác'
+            },
+            cannon: {
+                id: 'cannon',
+                name: 'Pháo',
+                cost: 100,
+                damage: 50,
+                range: 100,
+                fireRate: 60,
+                color: '#f97316',
+                emoji: '💣',
+                projectileColor: '#374151',
+                projectileSpeed: 5,
+                splash: 40,
+                rarity: 'common',
+                price: 0, // Free starter
+                description: 'Sát thương diện rộng, bắn chậm'
+            },
+            ice: {
+                id: 'ice',
+                name: 'Băng Giá',
+                cost: 75,
+                damage: 10,
+                range: 100,
+                fireRate: 40,
+                color: '#06b6d4',
+                emoji: '❄️',
+                projectileColor: '#67e8f9',
+                projectileSpeed: 6,
+                slow: 0.5,
+                rarity: 'rare',
+                price: 50,
+                description: 'Làm chậm kẻ địch 50%'
+            },
+            laser: {
+                id: 'laser',
+                name: 'Laser',
+                cost: 150,
+                damage: 5,
+                range: 150,
+                fireRate: 5,
+                color: '#a855f7',
+                emoji: '⚡',
+                projectileColor: '#e879f9',
+                projectileSpeed: 20,
+                rarity: 'epic',
+                price: 100,
+                description: 'Bắn cực nhanh, tầm xa'
+            },
+            fire: {
+                id: 'fire',
+                name: 'Lửa',
+                cost: 125,
+                damage: 8,
+                range: 90,
+                fireRate: 10,
+                color: '#ef4444',
+                emoji: '🔥',
+                projectileColor: '#fbbf24',
+                projectileSpeed: 7,
+                burn: 3,
+                rarity: 'rare',
+                price: 60,
+                description: 'Đốt cháy kẻ địch theo thời gian'
+            },
+            poison: {
+                id: 'poison',
+                name: 'Độc',
+                cost: 90,
+                damage: 12,
+                range: 110,
+                fireRate: 45,
+                color: '#84cc16',
+                emoji: '☠️',
+                projectileColor: '#a3e635',
+                projectileSpeed: 6,
+                poison: 5,
+                rarity: 'rare',
+                price: 55,
+                description: 'Gây độc kéo dài'
+            },
+            thunder: {
+                id: 'thunder',
+                name: 'Sấm Sét',
+                cost: 200,
+                damage: 80,
+                range: 130,
+                fireRate: 80,
+                color: '#fbbf24',
+                emoji: '⛈️',
+                projectileColor: '#fef08a',
+                projectileSpeed: 25,
+                chain: 3,
+                rarity: 'epic',
+                price: 120,
+                description: 'Sét đánh lan sang 3 mục tiêu'
+            },
+            sniper: {
+                id: 'sniper',
+                name: 'Bắn Tỉa',
+                cost: 175,
+                damage: 200,
+                range: 250,
+                fireRate: 120,
+                color: '#1e3a5f',
+                emoji: '🎯',
+                projectileColor: '#dc2626',
+                projectileSpeed: 30,
+                rarity: 'epic',
+                price: 150,
+                description: 'Sát thương cực cao, tầm xa nhất'
+            },
+            magic: {
+                id: 'magic',
+                name: 'Phép Thuật',
+                cost: 250,
+                damage: 40,
+                range: 120,
+                fireRate: 35,
+                color: '#ec4899',
+                emoji: '🔮',
+                projectileColor: '#f472b6',
+                projectileSpeed: 10,
+                splash: 60,
+                slow: 0.3,
+                rarity: 'legendary',
+                price: 200,
+                description: 'Nổ ma thuật + làm chậm'
+            },
+            dragon: {
+                id: 'dragon',
+                name: 'Rồng',
+                cost: 300,
+                damage: 30,
+                range: 100,
+                fireRate: 8,
+                color: '#dc2626',
+                emoji: '🐲',
+                projectileColor: '#f97316',
+                projectileSpeed: 12,
+                burn: 10,
+                splash: 30,
+                rarity: 'legendary',
+                price: 250,
+                description: 'Phun lửa liên tục, cháy diện rộng'
+            },
+            // ===== 5 THÁP SIÊU MẠNH MỚI =====
+            titan: {
+                id: 'titan',
+                name: 'Titan',
+                cost: 500,
+                damage: 150,
+                range: 140,
+                fireRate: 50,
+                color: '#1e40af',
+                emoji: '🗿',
+                projectileColor: '#3b82f6',
+                projectileSpeed: 15,
+                splash: 80,
+                slow: 0.4,
+                rarity: 'mythic',
+                price: 400,
+                description: 'Khổng lồ cổ đại, nổ lớn + làm chậm'
+            },
+            phoenix: {
+                id: 'phoenix',
+                name: 'Phượng Hoàng',
+                cost: 550,
+                damage: 60,
+                range: 160,
+                fireRate: 12,
+                color: '#ea580c',
+                emoji: '🦅',
+                projectileColor: '#fb923c',
+                projectileSpeed: 18,
+                burn: 25,
+                chain: 4,
+                rarity: 'mythic',
+                price: 450,
+                description: 'Lửa bất tử, cháy lan 4 mục tiêu'
+            },
+            blackhole: {
+                id: 'blackhole',
+                name: 'Hố Đen',
+                cost: 600,
+                damage: 100,
+                range: 180,
+                fireRate: 40,
+                color: '#18181b',
+                emoji: '🌀',
+                projectileColor: '#a855f7',
+                projectileSpeed: 25,
+                splash: 100,
+                slow: 0.7,
+                rarity: 'mythic',
+                price: 500,
+                description: 'Hút mọi thứ, diện rộng cực lớn'
+            },
+            archangel: {
+                id: 'archangel',
+                name: 'Tổng Thiên Thần',
+                cost: 700,
+                damage: 300,
+                range: 200,
+                fireRate: 70,
+                color: '#fef3c7',
+                emoji: '👼',
+                projectileColor: '#fde047',
+                projectileSpeed: 35,
+                chain: 5,
+                rarity: 'mythic',
+                price: 600,
+                description: 'Thiên phạt, sét thánh lan 5 mục tiêu'
+            },
+            omega: {
+                id: 'omega',
+                name: 'Omega',
+                cost: 1000,
+                damage: 500,
+                range: 250,
+                fireRate: 60,
+                color: '#7c3aed',
+                emoji: '💠',
+                projectileColor: '#c4b5fd',
+                projectileSpeed: 40,
+                splash: 120,
+                burn: 30,
+                slow: 0.5,
+                chain: 3,
+                rarity: 'mythic',
+                price: 800,
+                description: 'Vũ khí tối thượng - Mọi hiệu ứng'
+            },
+            // ===== 3 THÁP HARDCORE - MUA BẰNG CORE =====
+            voidwalker: {
+                id: 'voidwalker',
+                name: 'Void Walker',
+                cost: 800,
+                damage: 400,
+                range: 200,
+                fireRate: 25,
+                color: '#1a1a2e',
+                emoji: '🌑',
+                projectileColor: '#6b21a8',
+                projectileSpeed: 30,
+                splash: 90,
+                slow: 0.8,
+                chain: 4,
+                rarity: 'hardcore',
+                corePrice: 50,
+                description: 'Kẻ đi trong hư vô, xé nát không gian'
+            },
+            godslayer: {
+                id: 'godslayer',
+                name: 'God Slayer',
+                cost: 1200,
+                damage: 800,
+                range: 280,
+                fireRate: 45,
+                color: '#b91c1c',
+                emoji: '⚔️',
+                projectileColor: '#fca5a5',
+                projectileSpeed: 45,
+                burn: 50,
+                chain: 6,
+                rarity: 'hardcore',
+                corePrice: 80,
+                description: 'Kẻ giết thần, sát thương kinh hoàng'
+            },
+            apocalypse: {
+                id: 'apocalypse',
+                name: 'Apocalypse',
+                cost: 2000,
+                damage: 1500,
+                range: 300,
+                fireRate: 80,
+                color: '#0f0f23',
+                emoji: '🔱',
+                projectileColor: '#dc2626',
+                projectileSpeed: 50,
+                splash: 150,
+                burn: 80,
+                slow: 0.9,
+                chain: 8,
+                poison: 100,
+                rarity: 'hardcore',
+                corePrice: 150,
+                description: 'Ngày tận thế - Hủy diệt tất cả!'
+            }
+        };
+
+        const ENEMY_TYPES = {
+            normal: { health: 50, speed: 1.5, reward: 10, color: '#ef4444', emoji: '👹', size: 18 },
+            fast: { health: 30, speed: 3, reward: 15, color: '#f59e0b', emoji: '🦇', size: 15 },
+            tank: { health: 200, speed: 0.8, reward: 30, color: '#6b7280', emoji: '🦏', size: 25 },
+            boss: { health: 500, speed: 0.5, reward: 100, color: '#dc2626', emoji: '👿', size: 35 },
+            ghost: { health: 80, speed: 2, reward: 25, color: '#8b5cf6', emoji: '👻', size: 20 },
+            dragon: { health: 300, speed: 1, reward: 50, color: '#f97316', emoji: '🐉', size: 30 },
+            demon: { health: 400, speed: 1.2, reward: 75, color: '#7c2d12', emoji: '😈', size: 28 },
+            skeleton: { health: 40, speed: 2.5, reward: 12, color: '#d1d5db', emoji: '💀', size: 16 }
+        };
+
+        const DIFFICULTIES = {
+            easy: { name: 'Dễ', waves: 10, lives: 30, gold: 600, multiplier: 0.5, gemMultiplier: 5 },
+            medium: { name: 'Trung bình', waves: 15, lives: 25, gold: 600, multiplier: 0.7, gemMultiplier: 10 },
+            hard: { name: 'Khó', waves: 25, lives: 20, gold: 600, multiplier: 0.9, gemMultiplier: 20 },
+            nightmare: { name: 'Ác mộng', waves: 40, lives: 15, gold: 600, multiplier: 1.2, gemMultiplier: 35 },
+            hardcore: { name: 'Hardcore', waves: 60, lives: 10, gold: 100, multiplier: 1.5, gemMultiplier: 60, coreMultiplier: 5 },
+            endless: { name: 'Vô tận', waves: 999, lives: 20, gold: 600, multiplier: 0.8, gemMultiplier: 2 }
+        };
+        
+        const MAX_EQUIPPED_TOWERS = 5;
+
+        // ==================== PLAYER DATA ====================
+        let playerData = {
+            gems: 100,
+            cores: 0,
+            ownedTowers: ['archer', 'cannon'],
+            equippedTowers: ['archer', 'cannon'],
+            highscore: 0,
+            stats: {
+                gamesPlayed: 0,
+                wins: 0,
+                totalKills: 0,
+                highestWave: 0,
+                highestScore: 0,
+                totalGems: 0,
+                totalCores: 0
+            }
+        };
+
+        // Load from localStorage
+        function loadPlayerData() {
+            const saved = localStorage.getItem('towerDefenseData');
+            if (saved) {
+                playerData = JSON.parse(saved);
+            }
+            updateMenuUI();
+        }
+
+        function savePlayerData() {
+            localStorage.setItem('towerDefenseData', JSON.stringify(playerData));
+            updateMenuUI();
+        }
+
+        function updateMenuUI() {
+            document.getElementById('menuGems').textContent = playerData.gems;
+            document.getElementById('menuCores').textContent = playerData.cores || 0;
+            document.getElementById('menuHighscore').textContent = playerData.highscore;
+            document.getElementById('menuTowers').textContent = playerData.ownedTowers.length;
+            document.getElementById('shopGems').textContent = playerData.gems;
+            document.getElementById('shopCores').textContent = playerData.cores || 0;
+            
+            // Stats
+            document.getElementById('statGames').textContent = playerData.stats.gamesPlayed;
+            document.getElementById('statWins').textContent = playerData.stats.wins;
+            document.getElementById('statKills').textContent = playerData.stats.totalKills;
+            document.getElementById('statWaves').textContent = playerData.stats.highestWave;
+            document.getElementById('statScore').textContent = playerData.stats.highestScore;
+            document.getElementById('statGems').textContent = playerData.stats.totalGems;
+        }
+
+        // ==================== SCREEN MANAGEMENT ====================
+        let currentScreen = 'menuScreen';
+        let selectedDifficulty = null;
+
+        function showScreen(screenId) {
+            document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+            document.getElementById(screenId).classList.add('active');
+            currentScreen = screenId;
+            
+            if (screenId === 'shopScreen') renderShop();
+            if (screenId === 'inventoryScreen') renderInventory();
+            if (screenId === 'menuScreen') {
+                gameOver = true;
+                updateMenuUI();
+            }
+        }
+
+        function selectDifficulty(diff) {
+            selectedDifficulty = diff;
+            document.querySelectorAll('.difficulty-btn').forEach(btn => btn.classList.remove('selected'));
+            document.getElementById(`diff-${diff}`).classList.add('selected');
+            document.getElementById('startGameBtn').disabled = false;
+        }
+
+        // ==================== SHOP ====================
+        function renderShop() {
+            const container = document.getElementById('shopItems');
+            container.innerHTML = '';
+            
+            Object.values(ALL_TOWERS).forEach(tower => {
+                const owned = playerData.ownedTowers.includes(tower.id);
+                const isHardcore = tower.rarity === 'hardcore';
+                const canAfford = isHardcore ? (playerData.cores || 0) >= tower.corePrice : playerData.gems >= tower.price;
+                const priceDisplay = isHardcore ? `🔥 ${tower.corePrice} Core` : `💎 ${tower.price}`;
+                
+                container.innerHTML += `
+                    <div class="tower-card glass rounded-2xl p-5 border-2 rarity-${tower.rarity} ${owned ? 'owned' : ''} ${!owned && !canAfford ? 'locked' : ''}">
+                        <div class="rarity-badge text-xs text-white px-2 py-1 rounded-full inline-block mb-2">
+                            ${tower.rarity.toUpperCase()}
+                        </div>
+                        <div class="text-5xl text-center mb-3">${tower.emoji}</div>
+                        <h3 class="text-lg font-bold text-white text-center">${tower.name}</h3>
+                        <p class="text-xs text-gray-400 text-center mt-1 mb-3">${tower.description}</p>
+                        <div class="text-xs text-gray-300 space-y-1 mb-3">
+                            <div>⚔️ Sát thương: ${tower.damage}</div>
+                            <div>📏 Tầm: ${tower.range}</div>
+                            <div>💰 Đặt: ${tower.cost} vàng</div>
+                        </div>
+                        ${owned ? 
+                            `<div class="text-center text-green-400 font-bold">✅ Đã sở hữu</div>` :
+                            `<button onclick="buyTower('${tower.id}')" class="w-full py-2 rounded-lg font-bold transition ${canAfford ? (isHardcore ? 'bg-gradient-to-r from-red-600 to-orange-600 text-white hover:scale-105' : 'bg-gradient-to-r from-yellow-500 to-orange-500 text-white hover:scale-105') : 'bg-gray-700 text-gray-400 cursor-not-allowed'}" ${!canAfford ? 'disabled' : ''}>
+                                ${priceDisplay}
+                            </button>`
+                        }
+                    </div>
+                `;
+            });
+        }
+
+        function buyTower(towerId) {
+            const tower = ALL_TOWERS[towerId];
+            if (playerData.ownedTowers.includes(towerId)) return;
+            
+            if (tower.rarity === 'hardcore') {
+                // Buy with Core
+                if ((playerData.cores || 0) >= tower.corePrice) {
+                    playerData.cores -= tower.corePrice;
+                    playerData.ownedTowers.push(towerId);
+                    savePlayerData();
+                    renderShop();
+                    showNotification(`🔥 Đã mua ${tower.name}!`, 'success');
+                }
+            } else {
+                // Buy with Gems
+                if (playerData.gems >= tower.price) {
+                    playerData.gems -= tower.price;
+                    playerData.ownedTowers.push(towerId);
+                    savePlayerData();
+                    renderShop();
+                    showNotification(`🎉 Đã mua ${tower.name}!`, 'success');
+                }
+            }
+        }
+
+        // ==================== INVENTORY ====================
+        function renderInventory() {
+            // Ensure equippedTowers exists
+            if (!playerData.equippedTowers) {
+                playerData.equippedTowers = playerData.ownedTowers.slice(0, MAX_EQUIPPED_TOWERS);
+                savePlayerData();
+            }
+            
+            // Render equipped slots
+            const slotsContainer = document.getElementById('equippedSlots');
+            slotsContainer.innerHTML = '';
+            document.getElementById('equippedCount').textContent = playerData.equippedTowers.length;
+            
+            for (let i = 0; i < MAX_EQUIPPED_TOWERS; i++) {
+                const towerId = playerData.equippedTowers[i];
+                if (towerId) {
+                    const tower = ALL_TOWERS[towerId];
+                    slotsContainer.innerHTML += `
+                        <div onclick="unequipTower('${towerId}')" class="cursor-pointer w-20 h-24 glass rounded-xl border-2 border-green-500 flex flex-col items-center justify-center hover:bg-red-500/20 transition group">
+                            <div class="text-3xl">${tower.emoji}</div>
+                            <div class="text-xs text-white mt-1">${tower.name}</div>
+                            <div class="text-xs text-red-400 opacity-0 group-hover:opacity-100">Gỡ bỏ</div>
+                        </div>
+                    `;
+                } else {
+                    slotsContainer.innerHTML += `
+                        <div class="w-20 h-24 glass rounded-xl border-2 border-dashed border-gray-600 flex items-center justify-center">
+                            <div class="text-gray-600 text-2xl">+</div>
+                        </div>
+                    `;
+                }
+            }
+            
+            // Render all owned towers
+            const container = document.getElementById('inventoryItems');
+            container.innerHTML = '';
+            
+            if (playerData.ownedTowers.length === 0) {
+                container.innerHTML = '<div class="col-span-full text-center text-gray-400 text-xl py-12">📦 Kho đồ trống!</div>';
+                return;
+            }
+            
+            playerData.ownedTowers.forEach(towerId => {
+                const tower = ALL_TOWERS[towerId];
+                const isEquipped = playerData.equippedTowers.includes(towerId);
+                const canEquip = playerData.equippedTowers.length < MAX_EQUIPPED_TOWERS;
+                
+                container.innerHTML += `
+                    <div class="tower-card glass rounded-2xl p-5 border-2 rarity-${tower.rarity} ${isEquipped ? 'ring-2 ring-green-500' : ''}">
+                        <div class="flex justify-between items-center mb-2">
+                            <div class="rarity-badge text-xs text-white px-2 py-1 rounded-full inline-block">
+                                ${tower.rarity.toUpperCase()}
+                            </div>
+                            ${isEquipped ? '<span class="text-green-400 text-xs">✅ Đang dùng</span>' : ''}
+                        </div>
+                        <div class="text-5xl text-center mb-3">${tower.emoji}</div>
+                        <h3 class="text-lg font-bold text-white text-center">${tower.name}</h3>
+                        <p class="text-xs text-gray-400 text-center mt-1 mb-3">${tower.description}</p>
+                        <div class="text-xs text-gray-300 space-y-1 mb-3">
+                            <div>⚔️ Sát thương: ${tower.damage}</div>
+                            <div>📏 Tầm bắn: ${tower.range}</div>
+                            <div>⏱️ Tốc độ: ${(60/tower.fireRate).toFixed(1)}/s</div>
+                            <div>💰 Chi phí: ${tower.cost} vàng</div>
+                        </div>
+                        ${isEquipped ? 
+                            `<button onclick="unequipTower('${towerId}')" class="w-full py-2 rounded-lg font-bold bg-red-600 hover:bg-red-500 text-white transition">
+                                ❌ Gỡ trang bị
+                            </button>` :
+                            `<button onclick="equipTower('${towerId}')" class="w-full py-2 rounded-lg font-bold transition ${canEquip ? 'bg-gradient-to-r from-green-500 to-emerald-600 text-white hover:scale-105' : 'bg-gray-700 text-gray-400 cursor-not-allowed'}" ${!canEquip ? 'disabled' : ''}>
+                                ${canEquip ? '✅ Trang bị' : '⚠️ Đã đầy slot'}
+                            </button>`
+                        }
+                    </div>
+                `;
+            });
+        }
+        
+        function equipTower(towerId) {
+            if (!playerData.equippedTowers) playerData.equippedTowers = [];
+            if (playerData.equippedTowers.length >= MAX_EQUIPPED_TOWERS) {
+                showNotification('❌ Đã đủ 5 tháp! Gỡ bớt để thêm.', 'error');
+                return;
+            }
+            if (!playerData.equippedTowers.includes(towerId)) {
+                playerData.equippedTowers.push(towerId);
+                savePlayerData();
+                renderInventory();
+                showNotification(`✅ Đã trang bị ${ALL_TOWERS[towerId].name}!`, 'success');
+            }
+        }
+        
+        function unequipTower(towerId) {
+            if (!playerData.equippedTowers) return;
+            playerData.equippedTowers = playerData.equippedTowers.filter(id => id !== towerId);
+            savePlayerData();
+            renderInventory();
+            showNotification(`❌ Đã gỡ ${ALL_TOWERS[towerId].name}!`, 'info');
+        }
+
+        // ==================== NOTIFICATIONS ====================
+        function showNotification(message, type = 'info') {
+            const container = document.getElementById('notifications');
+            const colors = {
+                success: 'from-green-500 to-emerald-600',
+                error: 'from-red-500 to-rose-600',
+                info: 'from-blue-500 to-indigo-600'
+            };
+            
+            const notif = document.createElement('div');
+            notif.className = `notification bg-gradient-to-r ${colors[type]} text-white px-6 py-3 rounded-xl shadow-lg font-bold`;
+            notif.textContent = message;
+            container.appendChild(notif);
+            
+            setTimeout(() => notif.remove(), 3000);
+        }
+
+        // ==================== RESET PROGRESS ====================
+        function resetProgress() {
+            if (confirm('Bạn có chắc muốn xóa toàn bộ tiến trình? Hành động này không thể hoàn tác!')) {
+                localStorage.removeItem('towerDefenseData');
+                playerData = {
+                    gems: 100,
+                    ownedTowers: ['archer', 'cannon'],
+                    equippedTowers: ['archer', 'cannon'],
+                    highscore: 0,
+                    stats: {
+                        gamesPlayed: 0,
+                        wins: 0,
+                        totalKills: 0,
+                        highestWave: 0,
+                        highestScore: 0,
+                        totalGems: 0
+                    }
+                };
+                savePlayerData();
+                showNotification('Đã xóa tiến trình!', 'info');
+            }
+        }
+
+        // ==================== GAME LOGIC ====================
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        
+        let gold = 100;
+        let lives = 20;
+        let wave = 1;
+        let maxWaves = 20;
+        let kills = 0;
+        let score = 0;
+        let gameSpeed = 1;
+        let selectedTowerType = null;
+        let selectedTower = null;
+        let waveInProgress = false;
+        let enemies = [];
+        let towers = [];
+        let projectiles = [];
+        let particles = [];
+        let gameOver = true;
+        let difficultyMultiplier = 1;
+        let gemMultiplier = 1;
+        
+        const path = [
+            {x: -50, y: 250},
+            {x: 100, y: 250},
+            {x: 100, y: 100},
+            {x: 300, y: 100},
+            {x: 300, y: 400},
+            {x: 500, y: 400},
+            {x: 500, y: 200},
+            {x: 700, y: 200},
+            {x: 850, y: 200}
+        ];
+
+        function startGame() {
+            if (!selectedDifficulty) return;
+            
+            const diff = DIFFICULTIES[selectedDifficulty];
+            gold = diff.gold;
+            lives = diff.lives;
+            maxWaves = diff.waves;
+            difficultyMultiplier = diff.multiplier;
+            gemMultiplier = diff.gemMultiplier;
+            
+            wave = 1;
+            kills = 0;
+            score = 0;
+            gameSpeed = 1;
+            selectedTowerType = null;
+            selectedTower = null;
+            waveInProgress = false;
+            enemies = [];
+            towers = [];
+            projectiles = [];
+            particles = [];
+            gameOver = false;
+            
+            document.getElementById('difficultyLabel').textContent = diff.name;
+            document.getElementById('currentWaveMax').textContent = `1/${maxWaves === 999 ? '∞' : maxWaves}`;
+            
+            renderGameTowers();
+            showScreen('gameScreen');
+            updateUI();
+            
+            document.getElementById('gameOverModal').classList.add('hidden');
+            document.getElementById('startBtn').disabled = false;
+            document.getElementById('startBtn').classList.remove('opacity-50');
+            document.getElementById('speedBtn').textContent = '⏩ x1';
+            
+            playerData.stats.gamesPlayed++;
+            savePlayerData();
+            
+            requestAnimationFrame(gameLoop);
+        }
+
+        function renderGameTowers() {
+            const container = document.getElementById('gameTowers');
+            container.innerHTML = '';
+            
+            // Use equipped towers instead of all owned towers
+            const towersToShow = playerData.equippedTowers || playerData.ownedTowers.slice(0, MAX_EQUIPPED_TOWERS);
+            
+            towersToShow.forEach(towerId => {
+                const tower = ALL_TOWERS[towerId];
+                const colors = {
+                    archer: 'from-green-600 to-green-800 border-green-400',
+                    cannon: 'from-orange-600 to-red-800 border-orange-400',
+                    ice: 'from-cyan-600 to-blue-800 border-cyan-400',
+                    laser: 'from-purple-600 to-pink-800 border-purple-400',
+                    fire: 'from-red-600 to-yellow-700 border-red-400',
+                    poison: 'from-lime-600 to-green-900 border-lime-400',
+                    thunder: 'from-yellow-500 to-orange-600 border-yellow-400',
+                    sniper: 'from-slate-600 to-slate-800 border-slate-400',
+                    magic: 'from-pink-500 to-purple-700 border-pink-400',
+                    dragon: 'from-red-500 to-orange-600 border-red-400',
+                    // Mythic towers
+                    titan: 'from-blue-700 to-blue-900 border-blue-400',
+                    phoenix: 'from-orange-500 to-red-600 border-orange-300',
+                    blackhole: 'from-zinc-800 to-black border-purple-500',
+                    archangel: 'from-amber-300 to-yellow-500 border-yellow-200',
+                    omega: 'from-violet-600 to-fuchsia-700 border-pink-400',
+                    // Hardcore towers
+                    voidwalker: 'from-purple-900 to-black border-purple-600',
+                    godslayer: 'from-red-800 to-red-950 border-red-500',
+                    apocalypse: 'from-black to-red-900 border-orange-500'
+                };
+                
+                container.innerHTML += `
+                    <button onclick="selectTower('${towerId}')" id="btn-${towerId}" 
+                        class="tower-btn bg-gradient-to-br ${colors[towerId] || 'from-gray-600 to-gray-800 border-gray-400'} p-3 rounded-xl border-2 w-20">
+                        <div class="text-2xl mb-1">${tower.emoji}</div>
+                        <div class="text-xs text-gray-200">${tower.name}</div>
+                        <div class="text-yellow-300 text-xs font-bold">${tower.cost}💰</div>
+                    </button>
+                `;
+            });
+        }
+
+        // Tower Class
+        class Tower {
+            constructor(x, y, type) {
+                this.x = x;
+                this.y = y;
+                this.type = type;
+                this.level = 1;
+                const config = ALL_TOWERS[type];
+                this.damage = config.damage;
+                this.range = config.range;
+                this.fireRate = config.fireRate;
+                this.color = config.color;
+                this.emoji = config.emoji;
+                this.cooldown = 0;
+                this.angle = 0;
+                this.target = null;
+            }
+            
+            upgrade() {
+                this.level++;
+                this.damage *= 1.5;
+                this.range *= 1.1;
+                this.fireRate *= 0.9;
+            }
+            
+            getUpgradeCost() {
+                return Math.floor(ALL_TOWERS[this.type].cost * this.level * 0.75);
+            }
+            
+            getSellValue() {
+                return Math.floor(ALL_TOWERS[this.type].cost * 0.6 * this.level);
+            }
+            
+            findTarget() {
+                let closest = null;
+                let closestProgress = -1;
+                
+                for (let enemy of enemies) {
+                    const dist = Math.hypot(enemy.x - this.x, enemy.y - this.y);
+                    if (dist < this.range && enemy.pathIndex > closestProgress) {
+                        closestProgress = enemy.pathIndex;
+                        closest = enemy;
+                    }
+                }
+                return closest;
+            }
+            
+            update() {
+                this.target = this.findTarget();
+                
+                if (this.target) {
+                    this.angle = Math.atan2(this.target.y - this.y, this.target.x - this.x);
+                    
+                    if (this.cooldown <= 0) {
+                        this.shoot();
+                        this.cooldown = this.fireRate;
+                    }
+                }
+                
+                if (this.cooldown > 0) this.cooldown -= gameSpeed;
+            }
+            
+            shoot() {
+                const config = ALL_TOWERS[this.type];
+                projectiles.push({
+                    x: this.x,
+                    y: this.y,
+                    target: this.target,
+                    damage: this.damage,
+                    speed: config.projectileSpeed,
+                    color: config.projectileColor,
+                    type: this.type,
+                    splash: config.splash,
+                    slow: config.slow,
+                    burn: config.burn,
+                    poison: config.poison,
+                    chain: config.chain
+                });
+            }
+            
+            draw() {
+                if (selectedTower === this) {
+                    ctx.beginPath();
+                    ctx.arc(this.x, this.y, this.range, 0, Math.PI * 2);
+                    ctx.fillStyle = 'rgba(255,255,255,0.1)';
+                    ctx.fill();
+                    ctx.strokeStyle = 'rgba(255,255,255,0.3)';
+                    ctx.stroke();
+                }
+                
+                const gradient = ctx.createRadialGradient(this.x, this.y, 0, this.x, this.y, 25);
+                gradient.addColorStop(0, this.color);
+                gradient.addColorStop(1, 'rgba(0,0,0,0.5)');
+                
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, 22, 0, Math.PI * 2);
+                ctx.fillStyle = gradient;
+                ctx.fill();
+                ctx.strokeStyle = '#fff';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+                
+                ctx.font = '20px Arial';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(this.emoji, this.x, this.y);
+                
+                if (this.level > 1) {
+                    ctx.font = 'bold 10px Arial';
+                    ctx.fillStyle = '#ffd700';
+                    ctx.fillText('★'.repeat(Math.min(this.level - 1, 5)), this.x, this.y + 30);
+                }
+            }
+        }
+
+        // Enemy Class
+        class Enemy {
+            constructor(type) {
+                const config = ENEMY_TYPES[type];
+                this.type = type;
+                this.maxHealth = config.health * (1 + wave * 0.2) * difficultyMultiplier;
+                this.health = this.maxHealth;
+                this.baseSpeed = config.speed;
+                this.speed = config.speed;
+                this.reward = Math.floor(config.reward * (1 + wave * 0.1));
+                this.color = config.color;
+                this.emoji = config.emoji;
+                this.size = config.size;
+                this.pathIndex = 0;
+                this.x = path[0].x;
+                this.y = path[0].y;
+                this.slowTimer = 0;
+                this.burnTimer = 0;
+                this.poisonTimer = 0;
+                this.burnDamage = 0;
+                this.poisonDamage = 0;
+            }
+            
+            update() {
+                if (this.slowTimer > 0) {
+                    this.speed = this.baseSpeed * 0.5;
+                    this.slowTimer -= gameSpeed;
+                } else {
+                    this.speed = this.baseSpeed;
+                }
+                
+                if (this.burnTimer > 0) {
+                    this.health -= this.burnDamage * gameSpeed * 0.1;
+                    this.burnTimer -= gameSpeed;
+                    if (Math.random() < 0.1) {
+                        particles.push(createParticle(this.x, this.y, '#ff6b35', 'fire'));
+                    }
+                }
+                
+                if (this.poisonTimer > 0) {
+                    this.health -= this.poisonDamage * gameSpeed * 0.05;
+                    this.poisonTimer -= gameSpeed;
+                    if (Math.random() < 0.1) {
+                        particles.push(createParticle(this.x, this.y, '#84cc16', 'poison'));
+                    }
+                }
+                
+                if (this.pathIndex < path.length - 1) {
+                    const target = path[this.pathIndex + 1];
+                    const dx = target.x - this.x;
+                    const dy = target.y - this.y;
+                    const dist = Math.hypot(dx, dy);
+                    
+                    if (dist < this.speed * gameSpeed) {
+                        this.pathIndex++;
+                    } else {
+                        this.x += (dx / dist) * this.speed * gameSpeed;
+                        this.y += (dy / dist) * this.speed * gameSpeed;
+                    }
+                } else {
+                    lives--;
+                    updateUI();
+                    return true;
+                }
+                
+                return this.health <= 0;
+            }
+            
+            draw() {
+                ctx.beginPath();
+                ctx.ellipse(this.x, this.y + this.size * 0.8, this.size * 0.6, this.size * 0.3, 0, 0, Math.PI * 2);
+                ctx.fillStyle = 'rgba(0,0,0,0.3)';
+                ctx.fill();
+                
+                if (this.burnTimer > 0) {
+                    ctx.shadowColor = '#ff6b35';
+                    ctx.shadowBlur = 15;
+                } else if (this.poisonTimer > 0) {
+                    ctx.shadowColor = '#84cc16';
+                    ctx.shadowBlur = 15;
+                } else if (this.slowTimer > 0) {
+                    ctx.shadowColor = '#67e8f9';
+                    ctx.shadowBlur = 15;
+                }
+                
+                ctx.font = `${this.size}px Arial`;
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(this.emoji, this.x, this.y);
+                
+                ctx.shadowBlur = 0;
+                
+                const barWidth = this.size * 1.5;
+                const barHeight = 4;
+                const healthPercent = this.health / this.maxHealth;
+                
+                ctx.fillStyle = '#1f2937';
+                ctx.fillRect(this.x - barWidth/2, this.y - this.size - 8, barWidth, barHeight);
+                
+                const healthColor = healthPercent > 0.5 ? '#22c55e' : healthPercent > 0.25 ? '#f59e0b' : '#ef4444';
+                ctx.fillStyle = healthColor;
+                ctx.fillRect(this.x - barWidth/2, this.y - this.size - 8, barWidth * healthPercent, barHeight);
+            }
+        }
+
+        function createParticle(x, y, color, type) {
+            return {
+                x: x + (Math.random() - 0.5) * 20,
+                y: y + (Math.random() - 0.5) * 20,
+                vx: (Math.random() - 0.5) * 4,
+                vy: (Math.random() - 0.5) * 4 - 2,
+                size: Math.random() * 8 + 4,
+                color: color,
+                life: 30,
+                type: type
+            };
+        }
+
+        function updateParticles() {
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const p = particles[i];
+                p.x += p.vx * gameSpeed;
+                p.y += p.vy * gameSpeed;
+                p.life -= gameSpeed;
+                p.size *= 0.95;
+                
+                if (p.life <= 0) particles.splice(i, 1);
+            }
+        }
+
+        function drawParticles() {
+            for (let p of particles) {
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                ctx.fillStyle = p.color;
+                ctx.globalAlpha = p.life / 30;
+                ctx.fill();
+                ctx.globalAlpha = 1;
+            }
+        }
+
+        function drawPath() {
+            ctx.beginPath();
+            ctx.moveTo(path[0].x, path[0].y);
+            for (let i = 1; i < path.length; i++) {
+                ctx.lineTo(path[i].x, path[i].y);
+            }
+            ctx.strokeStyle = '#2d3748';
+            ctx.lineWidth = 44;
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+            ctx.stroke();
+            
+            ctx.strokeStyle = '#4a5568';
+            ctx.lineWidth = 40;
+            ctx.stroke();
+            
+            ctx.strokeStyle = '#718096';
+            ctx.lineWidth = 36;
+            ctx.stroke();
+            
+            ctx.setLineDash([10, 15]);
+            ctx.strokeStyle = '#a0aec0';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+            ctx.setLineDash([]);
+        }
+
+        function drawBackground() {
+            const gradient = ctx.createLinearGradient(0, 0, 0, canvas.height);
+            gradient.addColorStop(0, '#1a3a1a');
+            gradient.addColorStop(1, '#0d2818');
+            ctx.fillStyle = gradient;
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            ctx.fillStyle = 'rgba(34, 197, 94, 0.1)';
+            for (let i = 0; i < 50; i++) {
+                const x = (i * 73) % canvas.width;
+                const y = (i * 47) % canvas.height;
+                ctx.beginPath();
+                ctx.arc(x, y, 3, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            
+            ctx.font = '40px Arial';
+            ctx.fillText('🏰', path[path.length - 1].x - 20, path[path.length - 1].y);
+            ctx.font = '30px Arial';
+            ctx.fillText('🌀', path[0].x + 30, path[0].y);
+        }
+
+        function updateProjectiles() {
+            for (let i = projectiles.length - 1; i >= 0; i--) {
+                const p = projectiles[i];
+                
+                if (!p.target || p.target.health <= 0) {
+                    p.target = enemies.find(e => Math.hypot(e.x - p.x, e.y - p.y) < 100);
+                    if (!p.target) {
+                        projectiles.splice(i, 1);
+                        continue;
+                    }
+                }
+                
+                const dx = p.target.x - p.x;
+                const dy = p.target.y - p.y;
+                const dist = Math.hypot(dx, dy);
+                
+                if (dist < 10) {
+                    p.target.health -= p.damage;
+                    
+                    if (p.slow) p.target.slowTimer = 60;
+                    if (p.burn) {
+                        p.target.burnTimer = 90;
+                        p.target.burnDamage = p.damage * 0.3;
+                    }
+                    if (p.poison) {
+                        p.target.poisonTimer = 120;
+                        p.target.poisonDamage = p.damage * 0.2;
+                    }
+                    
+                    if (p.splash) {
+                        for (let enemy of enemies) {
+                            if (enemy !== p.target) {
+                                const splashDist = Math.hypot(enemy.x - p.x, enemy.y - p.y);
+                                if (splashDist < p.splash) {
+                                    enemy.health -= p.damage * 0.5;
+                                }
+                            }
+                        }
+                        for (let j = 0; j < 10; j++) {
+                            particles.push(createParticle(p.x, p.y, '#f97316', 'explosion'));
+                        }
+                    }
+                    
+                    // Chain lightning
+                    if (p.chain && p.chain > 0) {
+                        let chainTarget = null;
+                        let chainDist = 100;
+                        for (let enemy of enemies) {
+                            if (enemy !== p.target && enemy.health > 0) {
+                                const d = Math.hypot(enemy.x - p.x, enemy.y - p.y);
+                                if (d < chainDist) {
+                                    chainDist = d;
+                                    chainTarget = enemy;
+                                }
+                            }
+                        }
+                        if (chainTarget) {
+                            projectiles.push({
+                                x: p.x,
+                                y: p.y,
+                                target: chainTarget,
+                                damage: p.damage * 0.7,
+                                speed: p.speed,
+                                color: p.color,
+                                type: p.type,
+                                chain: p.chain - 1
+                            });
+                        }
+                    }
+                    
+                    for (let j = 0; j < 5; j++) {
+                        particles.push(createParticle(p.x, p.y, p.color, 'hit'));
+                    }
+                    
+                    projectiles.splice(i, 1);
+                } else {
+                    p.x += (dx / dist) * p.speed * gameSpeed;
+                    p.y += (dy / dist) * p.speed * gameSpeed;
+                }
+            }
+        }
+
+        function drawProjectiles() {
+            for (let p of projectiles) {
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, 5, 0, Math.PI * 2);
+                ctx.fillStyle = p.color;
+                ctx.shadowColor = p.color;
+                ctx.shadowBlur = 10;
+                ctx.fill();
+                ctx.shadowBlur = 0;
+                
+                if (p.target) {
+                    ctx.beginPath();
+                    ctx.moveTo(p.x, p.y);
+                    const angle = Math.atan2(p.target.y - p.y, p.target.x - p.x);
+                    ctx.lineTo(p.x - Math.cos(angle) * 15, p.y - Math.sin(angle) * 15);
+                    ctx.strokeStyle = p.color;
+                    ctx.lineWidth = 3;
+                    ctx.globalAlpha = 0.5;
+                    ctx.stroke();
+                    ctx.globalAlpha = 1;
+                }
+            }
+        }
+
+        function spawnWave() {
+            const enemyCount = 5 + wave * 2;
+            const types = ['normal'];
+            
+            if (wave >= 2) types.push('skeleton');
+            if (wave >= 3) types.push('fast');
+            if (wave >= 5) types.push('tank');
+            if (wave >= 7) types.push('ghost');
+            if (wave >= 10) types.push('dragon');
+            if (wave >= 15) types.push('demon');
+            if (wave % 5 === 0) types.push('boss');
+            
+            for (let i = 0; i < enemyCount; i++) {
+                setTimeout(() => {
+                    if (!gameOver) {
+                        const type = types[Math.floor(Math.random() * types.length)];
+                        enemies.push(new Enemy(type));
+                    }
+                }, i * (800 / gameSpeed));
+            }
+        }
+
+        function selectTower(type) {
+            const equipped = playerData.equippedTowers || playerData.ownedTowers.slice(0, MAX_EQUIPPED_TOWERS);
+            if (!equipped.includes(type)) return;
+            
+            selectedTowerType = type;
+            selectedTower = null;
+            document.getElementById('towerInfo').classList.add('hidden');
+            
+            document.querySelectorAll('.tower-btn').forEach(btn => btn.classList.remove('selected'));
+            const btn = document.getElementById(`btn-${type}`);
+            if (btn) btn.classList.add('selected');
+        }
+
+        canvas.addEventListener('click', (e) => {
+            if (gameOver) return;
+            
+            const rect = canvas.getBoundingClientRect();
+            const x = e.clientX - rect.left;
+            const y = e.clientY - rect.top;
+            
+            for (let tower of towers) {
+                if (Math.hypot(tower.x - x, tower.y - y) < 25) {
+                    selectedTower = tower;
+                    selectedTowerType = null;
+                    document.querySelectorAll('.tower-btn').forEach(btn => btn.classList.remove('selected'));
+                    showTowerInfo(tower);
+                    return;
+                }
+            }
+            
+            if (selectedTowerType) {
+                const cost = ALL_TOWERS[selectedTowerType].cost;
+                
+                let onPath = false;
+                for (let i = 0; i < path.length - 1; i++) {
+                    const p1 = path[i];
+                    const p2 = path[i + 1];
+                    const dist = pointToLineDistance(x, y, p1.x, p1.y, p2.x, p2.y);
+                    if (dist < 30) {
+                        onPath = true;
+                        break;
+                    }
+                }
+                
+                let onTower = towers.some(t => Math.hypot(t.x - x, t.y - y) < 50);
+                
+                if (!onPath && !onTower && gold >= cost) {
+                    gold -= cost;
+                    towers.push(new Tower(x, y, selectedTowerType));
+                    updateUI();
+                    
+                    for (let i = 0; i < 15; i++) {
+                        particles.push(createParticle(x, y, ALL_TOWERS[selectedTowerType].color, 'place'));
+                    }
+                }
+            }
+        });
+
+        function pointToLineDistance(px, py, x1, y1, x2, y2) {
+            const A = px - x1;
+            const B = py - y1;
+            const C = x2 - x1;
+            const D = y2 - y1;
+            
+            const dot = A * C + B * D;
+            const lenSq = C * C + D * D;
+            let param = -1;
+            
+            if (lenSq !== 0) param = dot / lenSq;
+            
+            let xx, yy;
+            if (param < 0) { xx = x1; yy = y1; }
+            else if (param > 1) { xx = x2; yy = y2; }
+            else { xx = x1 + param * C; yy = y1 + param * D; }
+            
+            return Math.hypot(px - xx, py - yy);
+        }
+
+        function showTowerInfo(tower) {
+            const config = ALL_TOWERS[tower.type];
+            const info = document.getElementById('towerInfo');
+            const content = document.getElementById('selectedTowerInfo');
+            
+            content.innerHTML = `
+                <div class="text-2xl mb-2">${tower.emoji} ${config.name}</div>
+                <div class="text-yellow-400">Cấp ${tower.level}</div>
+                <div class="mt-2 space-y-1">
+                    <div>⚔️ Sát thương: ${Math.round(tower.damage)}</div>
+                    <div>📏 Tầm bắn: ${Math.round(tower.range)}</div>
+                    <div>⏱️ Tốc độ: ${(60/tower.fireRate).toFixed(1)}/s</div>
+                </div>
+                <div class="mt-2 text-green-400">💰 Bán: ${tower.getSellValue()}</div>
+                <div class="text-yellow-400">⬆️ Nâng cấp: ${tower.getUpgradeCost()}</div>
+            `;
+            
+            info.classList.remove('hidden');
+            
+            const upgradeBtn = document.getElementById('upgradeBtn');
+            upgradeBtn.disabled = gold < tower.getUpgradeCost();
+            upgradeBtn.classList.toggle('opacity-50', gold < tower.getUpgradeCost());
+        }
+
+        function sellTower() {
+            if (selectedTower) {
+                gold += selectedTower.getSellValue();
+                towers = towers.filter(t => t !== selectedTower);
+                selectedTower = null;
+                document.getElementById('towerInfo').classList.add('hidden');
+                updateUI();
+            }
+        }
+
+        function upgradeTower() {
+            if (selectedTower && gold >= selectedTower.getUpgradeCost()) {
+                gold -= selectedTower.getUpgradeCost();
+                selectedTower.upgrade();
+                showTowerInfo(selectedTower);
+                updateUI();
+                
+                for (let i = 0; i < 20; i++) {
+                    particles.push(createParticle(selectedTower.x, selectedTower.y, '#ffd700', 'upgrade'));
+                }
+            }
+        }
+
+        function startWave() {
+            if (!waveInProgress && !gameOver) {
+                waveInProgress = true;
+                spawnWave();
+                document.getElementById('startBtn').disabled = true;
+                document.getElementById('startBtn').classList.add('opacity-50');
+            }
+        }
+
+        function toggleSpeed() {
+            gameSpeed = gameSpeed === 1 ? 2 : gameSpeed === 2 ? 3 : 1;
+            document.getElementById('speedBtn').textContent = `⏩ x${gameSpeed}`;
+        }
+
+        function updateUI() {
+            document.getElementById('gold').textContent = gold;
+            document.getElementById('lives').textContent = lives;
+            document.getElementById('wave').textContent = wave;
+            document.getElementById('kills').textContent = kills;
+            document.getElementById('score').textContent = score;
+            document.getElementById('currentWaveMax').textContent = `${wave}/${maxWaves === 999 ? '∞' : maxWaves}`;
+        }
+
+        function endGame(won) {
+            gameOver = true;
+            
+            // Better gem calculation: base gems + bonus for waves + bonus for winning
+            const baseGems = Math.floor(wave * 2 + kills * 0.5);
+            const winBonus = won ? gemMultiplier : Math.floor(gemMultiplier * 0.3);
+            const gemsEarned = Math.max(5, Math.floor(baseGems + winBonus));
+            playerData.gems += gemsEarned;
+            playerData.stats.totalKills += kills;
+            playerData.stats.totalGems += gemsEarned;
+            
+            // Core reward for Hardcore mode
+            let coresEarned = 0;
+            const diff = DIFFICULTIES[selectedDifficulty];
+            if (selectedDifficulty === 'hardcore' && diff.coreMultiplier) {
+                const baseCore = Math.floor(wave * 0.5 + kills * 0.1);
+                const coreBonus = won ? diff.coreMultiplier : Math.floor(diff.coreMultiplier * 0.2);
+                coresEarned = Math.max(1, Math.floor(baseCore + coreBonus));
+                if (!playerData.cores) playerData.cores = 0;
+                playerData.cores += coresEarned;
+                if (!playerData.stats.totalCores) playerData.stats.totalCores = 0;
+                playerData.stats.totalCores += coresEarned;
+            }
+            
+            if (wave > playerData.stats.highestWave) playerData.stats.highestWave = wave;
+            if (score > playerData.stats.highestScore) playerData.stats.highestScore = score;
+            if (score > playerData.highscore) playerData.highscore = score;
+            if (won) playerData.stats.wins++;
+            
+            savePlayerData();
+            
+            document.getElementById('gameOverTitle').textContent = won ? '🎉 CHIẾN THẮNG!' : '💀 GAME OVER';
+            document.getElementById('gameOverTitle').className = `text-4xl font-black ${won ? 'text-green-500' : 'text-red-500'} mb-4`;
+            document.getElementById('gameOverText').textContent = won ? 'Bạn đã bảo vệ lâu đài thành công!' : 'Lâu đài đã thất thủ!';
+            document.getElementById('finalScore').textContent = score;
+            document.getElementById('finalWave').textContent = wave;
+            document.getElementById('finalKills').textContent = kills;
+            document.getElementById('gemsEarned').textContent = gemsEarned;
+            
+            // Show/hide core earned
+            const coresDiv = document.getElementById('coresEarnedDiv');
+            if (coresEarned > 0) {
+                document.getElementById('coresEarned').textContent = coresEarned;
+                coresDiv.classList.remove('hidden');
+            } else {
+                coresDiv.classList.add('hidden');
+            }
+            
+            document.getElementById('gameOverModal').classList.remove('hidden');
+        }
+
+        function restartGame() {
+            document.getElementById('gameOverModal').classList.add('hidden');
+            startGame();
+        }
+
+        function backToMenu() {
+            document.getElementById('gameOverModal').classList.add('hidden');
+            showScreen('menuScreen');
+        }
+
+        function gameLoop() {
+            if (gameOver) return;
+            
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            drawBackground();
+            drawPath();
+            
+            for (let tower of towers) {
+                tower.update();
+                tower.draw();
+            }
+            
+            for (let i = enemies.length - 1; i >= 0; i--) {
+                const enemy = enemies[i];
+                const shouldRemove = enemy.update();
+                
+                if (enemy.health <= 0) {
+                    gold += enemy.reward;
+                    score += enemy.reward * 10;
+                    kills++;
+                    
+                    for (let j = 0; j < 15; j++) {
+                        particles.push(createParticle(enemy.x, enemy.y, enemy.color, 'death'));
+                    }
+                    
+                    enemies.splice(i, 1);
+                    updateUI();
+                } else if (shouldRemove) {
+                    enemies.splice(i, 1);
+                    updateUI();
+                    
+                    if (lives <= 0) {
+                        endGame(false);
+                        return;
+                    }
+                } else {
+                    enemy.draw();
+                }
+            }
+            
+            updateProjectiles();
+            drawProjectiles();
+            updateParticles();
+            drawParticles();
+            
+            if (waveInProgress && enemies.length === 0) {
+                waveInProgress = false;
+                
+                if (wave >= maxWaves && maxWaves !== 999) {
+                    endGame(true);
+                    return;
+                }
+                
+                wave++;
+                gold += 25 + wave * 5;
+                score += wave * 100;
+                updateUI();
+                
+                document.getElementById('startBtn').disabled = false;
+                document.getElementById('startBtn').classList.remove('opacity-50');
+            }
+            
+            if (selectedTowerType) {
+                canvas.style.cursor = 'crosshair';
+            } else {
+                canvas.style.cursor = 'default';
+            }
+            
+            requestAnimationFrame(gameLoop);
+        }
+
+        // ==================== STARS BACKGROUND ====================
+        function createStars() {
+            const container = document.getElementById('stars');
+            for (let i = 0; i < 100; i++) {
+                const star = document.createElement('div');
+                star.className = 'star';
+                star.style.left = Math.random() * 100 + '%';
+                star.style.top = Math.random() * 100 + '%';
+                star.style.animationDelay = Math.random() * 2 + 's';
+                container.appendChild(star);
+            }
+        }
+
+        // ==================== INIT ====================
+        createStars();
+        loadPlayerData();
+    </script>
+</body>
+</html>
